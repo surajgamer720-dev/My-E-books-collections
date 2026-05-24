@@ -21,6 +21,58 @@ async function blobUrlToDataUrl(url: string | null): Promise<string | null> {
   }
 }
 
+function makeGeneratedCover(title: string, author: string, hint: string, format: BookFormat): string {
+  const colors: Record<BookFormat, { top: string; bottom: string; accent: string }> = {
+    epub: { top: '#4f46e5', bottom: '#14b8a6', accent: '#ffffff' },
+    pdf: { top: '#dc2626', bottom: '#f97316', accent: '#ffffff' },
+    txt: { top: '#334155', bottom: '#0f766e', accent: '#ffffff' },
+    mobi: { top: '#7c3aed', bottom: '#2563eb', accent: '#ffffff' },
+    fb2: { top: '#be123c', bottom: '#7c2d12', accent: '#ffffff' },
+  };
+  const palette = colors[format];
+  const escapeXml = (value: string) =>
+    value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const shortTitle = escapeXml(title.slice(0, 70));
+  const shortAuthor = escapeXml(author.slice(0, 44));
+  const shortHint = escapeXml(hint.replace(/\s+/g, ' ').trim().slice(0, 120));
+
+  const svg = `
+    <svg xmlns="http://www.w3.org/2000/svg" width="360" height="540" viewBox="0 0 360 540">
+      <defs>
+        <linearGradient id="g" x1="0" x2="1" y1="0" y2="1">
+          <stop offset="0" stop-color="${palette.top}"/>
+          <stop offset="1" stop-color="${palette.bottom}"/>
+        </linearGradient>
+      </defs>
+      <rect width="360" height="540" rx="18" fill="url(#g)"/>
+      <rect x="28" y="28" width="304" height="484" rx="14" fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.28)"/>
+      <text x="44" y="82" fill="${palette.accent}" font-family="Arial, sans-serif" font-size="16" font-weight="700" letter-spacing="2">${format.toUpperCase()}</text>
+      <foreignObject x="44" y="132" width="272" height="180">
+        <div xmlns="http://www.w3.org/1999/xhtml" style="font-family: Georgia, serif; color: white; font-size: 34px; line-height: 1.08; font-weight: 700; overflow: hidden;">${shortTitle}</div>
+      </foreignObject>
+      <text x="44" y="350" fill="rgba(255,255,255,0.82)" font-family="Arial, sans-serif" font-size="17">${shortAuthor}</text>
+      <foreignObject x="44" y="386" width="272" height="74">
+        <div xmlns="http://www.w3.org/1999/xhtml" style="font-family: Arial, sans-serif; color: rgba(255,255,255,0.78); font-size: 14px; line-height: 1.35; overflow: hidden;">${shortHint}</div>
+      </foreignObject>
+    </svg>
+  `;
+
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+async function extractEpubFirstSectionText(book: any): Promise<string> {
+  try {
+    const firstSection = book.spine?.get?.(0) ?? book.spine?.spineItems?.[0];
+    if (!firstSection?.load) return '';
+    const contents = await firstSection.load(book.load.bind(book));
+    const text = contents?.textContent ?? firstSection.document?.body?.textContent ?? '';
+    firstSection.unload?.();
+    return text.replace(/\s+/g, ' ').trim();
+  } catch {
+    return '';
+  }
+}
+
 async function extractEpubMetadata(buffer: ArrayBuffer): Promise<Partial<Book>> {
   try {
     // Try to extract title/author from EPUB's container.xml
@@ -31,15 +83,20 @@ async function extractEpubMetadata(buffer: ArrayBuffer): Promise<Partial<Book>> 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const metadata = (book as any).package?.metadata ?? {};
     const coverUrl = await blobUrlToDataUrl(await book.coverUrl().catch(() => null));
+    const navigation = await book.loaded.navigation.catch(() => null);
+    const tocHint = navigation?.toc?.map((item: any) => item.label).filter(Boolean).slice(0, 3).join(' · ') ?? '';
+    const firstText = await extractEpubFirstSectionText(book);
+    const title = metadata.title || '';
+    const author = metadata.creator || '';
 
     book.destroy();
 
     return {
-      title: metadata.title || '',
-      author: metadata.creator || '',
+      title,
+      author,
       description: metadata.description || '',
       genre: metadata.subject || '',
-      coverUrl: coverUrl || null,
+      coverUrl: coverUrl || makeGeneratedCover(title || 'Untitled Book', author, firstText || tocHint || 'EPUB book', 'epub'),
     };
   } catch {
     return {};
@@ -126,6 +183,13 @@ export function DropZone({ onBooksAdded }: DropZoneProps) {
           if (!metadata.title) metadata.title = baseName;
         } else if (format === 'pdf') {
           metadata.coverUrl = await extractPdfFirstPageCover(buffer);
+        }
+
+        if (!metadata.coverUrl) {
+          const hint = format === 'txt' || format === 'fb2'
+            ? new TextDecoder().decode(buffer.slice(0, 2000)).replace(/\s+/g, ' ').trim()
+            : `${format.toUpperCase()} book`;
+          metadata.coverUrl = makeGeneratedCover(metadata.title || baseName, metadata.author || '', hint, format as BookFormat);
         }
 
         await addBook(

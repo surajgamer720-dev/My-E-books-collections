@@ -1,4 +1,4 @@
-import { StickyNote, Highlighter } from 'lucide-react';
+import { Check, Highlighter, Save, StickyNote, X } from 'lucide-react';
 import type { HighlightColor } from '../../types/annotation';
 import type { ReaderTheme } from '../../types/settings';
 
@@ -56,83 +56,76 @@ export function FloatingAnnotationToolbar({
 
   return (
     <div
-      className="absolute z-50"
+      className="fixed z-50"
       data-floating-annotation-toolbar="true"
       style={{
         left: x,
         top: y,
-        transform: 'translate(-50%, -100%)',
+        transform: 'translate(-50%, calc(-100% - 10px))',
         backgroundColor: style.bg,
         border: `1px solid ${style.border}`,
-        borderRadius: 9999,
-        padding: '8px 10px',
+        borderRadius: 24,
+        padding: mode === 'note' ? '10px' : '8px',
         boxShadow: '0 10px 25px rgba(0,0,0,0.18)',
         color: style.text,
-        width: 320,
+        width: mode === 'note' ? 280 : 'auto',
       }}
       onMouseDown={(e) => e.stopPropagation()}
     >
-      <div className="flex items-center justify-between gap-2 mb-2">
-        <div className="text-xs font-semibold" style={{ color: style.text }}>
-          {mode === 'highlight' ? 'Highlight' : 'Sticky note'}
-        </div>
+      <div className="flex items-center gap-2">
+        {COLORS.map((c) => (
+          <button
+            key={c}
+            type="button"
+            onClick={() => onChangeColor(c)}
+            className="relative h-8 w-8 rounded-full transition-transform hover:scale-105"
+            style={{
+              backgroundColor: COLOR_MAP[c],
+              boxShadow: selectedColor === c ? `0 0 0 2px ${style.bg}, 0 0 0 4px ${style.text}` : 'none',
+            }}
+            title={`${c} highlight`}
+          >
+            {selectedColor === c && <Check className="mx-auto" size={14} color="#111827" strokeWidth={3} />}
+          </button>
+        ))}
+
+        <div className="h-6 w-px" style={{ backgroundColor: style.border }} />
+
         <button
-          className="text-xs px-2 py-1 rounded hover:opacity-80"
-          style={{ backgroundColor: 'transparent', color: style.text }}
+          type="button"
+          onClick={onHighlight}
+          className="inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors disabled:opacity-40"
+          style={{ backgroundColor: '#6366f1', color: '#fff' }}
+          disabled={!selectedText.trim()}
+          title="Highlight selected text"
+        >
+          <Highlighter size={17} />
+        </button>
+
+        <button
+          type="button"
+          onClick={onAddNote}
+          className="inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors disabled:opacity-40"
+          style={{ backgroundColor: mode === 'note' ? '#6366f1' : 'transparent', color: mode === 'note' ? '#fff' : style.text, border: `1px solid ${style.border}` }}
+          title="Add sticky note"
+          disabled={!selectedText.trim()}
+        >
+          <StickyNote size={17} />
+        </button>
+
+        <button
+          type="button"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-full hover:opacity-80"
+          style={{ backgroundColor: 'transparent', color: style.text, border: `1px solid ${style.border}` }}
           onClick={onClose}
           title="Close"
         >
-          ✕
+          <X size={16} />
         </button>
-      </div>
-
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onHighlight}
-            className="inline-flex items-center gap-2 px-3 py-2 rounded-full text-xs font-medium"
-            style={{ backgroundColor: '#6366f1', color: '#fff' }}
-            disabled={!selectedText.trim()}
-            title="Highlight selected text"
-          >
-            <Highlighter size={14} />
-            Highlight
-          </button>
-
-          <button
-            type="button"
-            onClick={onAddNote}
-            className="inline-flex items-center gap-2 px-3 py-2 rounded-full text-xs font-medium"
-            style={{ backgroundColor: mode === 'note' ? '#6366f1' : style.bg, color: mode === 'note' ? '#fff' : style.text, border: `1px solid ${style.border}` }}
-            title="Create sticky note for selected text"
-            disabled={!selectedText.trim()}
-          >
-            <StickyNote size={14} />
-            Note
-          </button>
-        </div>
       </div>
 
       {mode === 'note' && (
         <div className="mt-2">
-          <div className="flex gap-2 mb-2">
-            {COLORS.map((c) => (
-              <button
-                key={c}
-                type="button"
-                onClick={() => onChangeColor(c)}
-                className="w-5 h-5 rounded-full hover:scale-110 transition-transform"
-                style={{
-                  backgroundColor: COLOR_MAP[c],
-                  outline: selectedColor === c ? `2px solid ${style.text}` : 'none',
-                  outlineOffset: 2,
-                }}
-                title={c}
-              />
-            ))}
-          </div>
-
           <textarea
             value={noteValue}
             onChange={(e) => setNoteValue(e.target.value)}
@@ -145,9 +138,11 @@ export function FloatingAnnotationToolbar({
             type="button"
             onClick={onSaveNote}
             disabled={!noteValue.trim()}
-            className="mt-2 w-full py-2 text-xs font-medium rounded transition-colors disabled:opacity-50"
+            className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-full py-2 text-xs font-medium transition-colors disabled:opacity-50"
             style={{ backgroundColor: '#6366f1', color: '#fff' }}
+            title="Save sticky note"
           >
+            <Save size={14} />
             Save
           </button>
         </div>

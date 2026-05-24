@@ -15,6 +15,7 @@ interface ReaderState {
   currentLocation: string;
   currentChapter: string;
   percentage: number;
+  navigationTarget: string | null;
   toc: TOCItem[];
   annotations: Annotation[];
   showTOC: boolean;
@@ -25,6 +26,8 @@ interface ReaderState {
   openBook: (bookId: string) => void;
   closeBook: () => void;
   setLocation: (location: string, chapter: string, percentage: number) => void;
+  navigateTo: (href: string) => void;
+  clearNavigationTarget: () => void;
   setTOC: (toc: TOCItem[]) => void;
   toggleTOC: () => void;
   toggleAnnotations: () => void;
@@ -42,6 +45,7 @@ export const useReaderStore = create<ReaderState>((set, get) => ({
   currentLocation: '',
   currentChapter: '',
   percentage: 0,
+  navigationTarget: null,
   toc: [],
   annotations: [],
   showTOC: false,
@@ -54,6 +58,7 @@ export const useReaderStore = create<ReaderState>((set, get) => ({
     currentLocation: '',
     currentChapter: '',
     percentage: 0,
+    navigationTarget: null,
     toc: [],
     annotations: [],
     showTOC: false,
@@ -67,6 +72,7 @@ export const useReaderStore = create<ReaderState>((set, get) => ({
     currentLocation: '',
     currentChapter: '',
     percentage: 0,
+    navigationTarget: null,
     toc: [],
     annotations: [],
     isLoading: false,
@@ -74,6 +80,9 @@ export const useReaderStore = create<ReaderState>((set, get) => ({
 
   setLocation: (currentLocation, currentChapter, percentage) =>
     set({ currentLocation, currentChapter, percentage }),
+
+  navigateTo: (navigationTarget) => set({ navigationTarget }),
+  clearNavigationTarget: () => set({ navigationTarget: null }),
 
   setTOC: (toc) => set({ toc }),
   toggleTOC: () => set((s) => ({ showTOC: !s.showTOC, showAnnotations: false, showSettings: false })),

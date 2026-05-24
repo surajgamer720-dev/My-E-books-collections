@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { ArrowLeft, List, BookmarkIcon, Settings } from 'lucide-react';
+import { ArrowLeft, List, BookmarkIcon, Settings, StickyNote } from 'lucide-react';
 import { useReaderStore } from '../../store/readerStore';
 import { useLibraryStore } from '../../store/libraryStore';
 import { useSettingsStore } from '../../store/settingsStore';
@@ -21,7 +21,7 @@ const TOOLBAR_STYLES: Record<ReaderTheme, { bg: string; text: string; border: st
 export function ReaderView() {
   const {
     openBookId, closeBook, percentage, showTOC, showAnnotations, showSettings,
-    toggleTOC, toggleAnnotations, toggleSettings, loadAnnotations
+    toggleTOC, toggleAnnotations, toggleSettings, loadAnnotations, annotations
   } = useReaderStore();
   const { books } = useLibraryStore();
   const { settings } = useSettingsStore();
@@ -134,6 +134,29 @@ export function ReaderView() {
         {showAnnotations && <AnnotationPanel />}
         {showSettings && <ReaderSettings />}
       </div>
+
+      {!showAnnotations && annotations.length > 0 && (
+        <button
+          type="button"
+          onClick={toggleAnnotations}
+          className="absolute bottom-5 right-5 inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium shadow-lg transition-transform hover:scale-105"
+          style={{
+            backgroundColor: toolbar.bg,
+            color: toolbar.text,
+            border: `1px solid ${toolbar.border}`,
+          }}
+          title="Show notes and highlights"
+        >
+          <StickyNote size={16} />
+          Notes
+          <span
+            className="inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-xs"
+            style={{ backgroundColor: '#6366f1', color: '#ffffff' }}
+          >
+            {annotations.length}
+          </span>
+        </button>
+      )}
     </div>
   );
 }

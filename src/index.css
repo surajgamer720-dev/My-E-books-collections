@@ -64,6 +64,64 @@
 .highlight-pink   { background-color: rgba(236, 72, 153, 0.35); }
 .highlight-purple { background-color: rgba(139, 92, 246, 0.35); }
 
+.reader-annotation-mark {
+  border-radius: 3px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  padding: 0.02em 0.08em;
+}
+
+.reader-annotation-mark[data-note="true"] {
+  border-bottom: 2px solid currentColor;
+}
+
+.pdf-page-layer {
+  position: relative;
+  max-width: 100%;
+  background: #ffffff;
+}
+
+.pdf-text-layer,
+.pdf-annotation-layer {
+  position: absolute;
+  inset: 0;
+}
+
+.pdf-text-layer {
+  overflow: hidden;
+  opacity: 0.2;
+  line-height: 1;
+  text-align: initial;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  z-index: 2;
+}
+
+.pdf-text-layer span,
+.pdf-text-layer br {
+  position: absolute;
+  color: transparent;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+}
+
+.pdf-text-layer ::selection {
+  background: rgba(99, 102, 241, 0.35);
+}
+
+.pdf-annotation-layer {
+  z-index: 1;
+}
+
+.pdf-highlight-rect {
+  position: absolute;
+  border-radius: 3px;
+  mix-blend-mode: multiply;
+  pointer-events: auto;
+}
+
 /* Drag over state */
 .drag-over {
   border-color: #6366f1 !important;
@@ -122,4 +180,47 @@
   height: 3px;
   background: linear-gradient(to right, #6366f1, #8b5cf6);
   transition: width 0.5s ease;
+}
+
+.reader-page-slider {
+  height: 18px;
+  accent-color: #6366f1;
+  cursor: pointer;
+}
+
+.reader-page-slider:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+
+.reader-page-slider::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(99, 102, 241, 0.28);
+}
+
+.reader-page-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -6px;
+  border: 3px solid #ffffff;
+  border-radius: 999px;
+  background: #6366f1;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.24);
+}
+
+.reader-page-slider::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(99, 102, 241, 0.28);
+}
+
+.reader-page-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 3px solid #ffffff;
+  border-radius: 999px;
+  background: #6366f1;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.24);
 }

@@ -30,13 +30,16 @@ export function EpubReader({ bookId }: EpubReaderProps) {
   const bookRef = useRef<Book | null>(null);
   const renditionRef = useRef<Rendition | null>(null);
 
-  const { setLocation, setTOC, setLoading } = useReaderStore();
+  const { setLocation, setTOC, setLoading, navigationTarget, clearNavigationTarget } = useReaderStore();
   const { updateBook, saveProgress, getProgress } = useLibraryStore();
   const { settings } = useSettingsStore();
   const { reader } = settings;
 
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
+  const [isGeneratingLocations, setIsGeneratingLocations] = useState(false);
+  const [locationCount, setLocationCount] = useState(0);
+  const [progressValue, setProgressValue] = useState(0);
 
   const applyTheme = useCallback((rendition: Rendition) => {
     const themeStyles = THEME_STYLES[reader.theme];
@@ -50,10 +53,29 @@ export function EpubReader({ bookId }: EpubReaderProps) {
     rendition.themes.override('letter-spacing', `${reader.letterSpacing}px`);
   }, [reader]);
 
+  const buildSpineTOC = (epubBook: Book) => {
+    const spine = (epubBook as any).spine;
+    const items = spine?.spineItems ?? spine?.items ?? [];
+
+    return items
+      .map((item: any, index: number) => {
+        const href = item.href || item.url || item.canonical || item.idref;
+        if (!href) return null;
+        const label = item.idref || item.id || `Section ${index + 1}`;
+        return {
+          label: String(label).replace(/[_-]+/g, ' '),
+          href,
+          depth: 0,
+        };
+      })
+      .filter(Boolean);
+  };
+
   useEffect(() => {
     if (!viewerRef.current) return;
 
     let isMounted = true;
+    let removeKeyListener: (() => void) | null = null;
 
     const init = async () => {
       try {
@@ -91,6 +113,17 @@ export function EpubReader({ bookId }: EpubReaderProps) {
 
         applyTheme(rendition);
 
+        setIsGeneratingLocations(true);
+        epubBook.locations.generate(900)
+          .then(() => {
+            if (!isMounted) return;
+            setLocationCount(epubBook.locations.length());
+          })
+          .catch((error: unknown) => console.warn('Failed to generate EPUB locations', error))
+          .finally(() => {
+            if (isMounted) setIsGeneratingLocations(false);
+          });
+
         // Restore progress or start from beginning
         const savedProgress = getProgress(bookId);
         if (savedProgress?.currentLocation) {
@@ -102,15 +135,18 @@ export function EpubReader({ bookId }: EpubReaderProps) {
         if (!isMounted) return;
 
         // Load TOC
-        const navItems = await epubBook.loaded.navigation;
-        const buildTOC = (items: typeof navItems.toc, depth = 0): any[] =>
-          items.map((item) => ({
-            label: item.label.trim(),
-            href: item.href,
+        const navItems = await epubBook.loaded.navigation.catch(() => null);
+        const buildTOC = (items: any[] = [], depth = 0): any[] =>
+          items
+            .map((item) => ({
+            label: item.label?.trim() || item.href,
+            href: item.href || item.subitems?.find((subitem: any) => subitem?.href)?.href || item.label,
             depth,
             subitems: item.subitems?.length ? buildTOC(item.subitems, depth + 1) : undefined,
-          }));
-        setTOC(buildTOC(navItems.toc));
+          }))
+            .filter((item) => item.href);
+        const navigationTOC = buildTOC(navItems?.toc ?? []);
+        setTOC(navigationTOC.length ? navigationTOC : buildSpineTOC(epubBook));
 
         // Location tracking
         rendition.on('locationChanged', async (location: any) => {
@@ -127,9 +163,11 @@ export function EpubReader({ bookId }: EpubReaderProps) {
                 await epubBook.locations.generate(1024);
               }
               percentage = locs.percentageFromCfi(cfi) ?? 0;
+              setLocationCount(locs.length());
             }
           } catch {}
 
+          setProgressValue(percentage);
           setLocation(cfi, chapter, percentage);
 
           // Auto-save progress
@@ -152,13 +190,13 @@ export function EpubReader({ bookId }: EpubReaderProps) {
         };
         rendition.on('keyup', handleKey);
         document.addEventListener('keyup', handleKey);
+        removeKeyListener = () => {
+          try { rendition.off('keyup', handleKey); } catch {}
+          document.removeEventListener('keyup', handleKey);
+        };
 
         setReady(true);
         setLoading(false);
-
-        return () => {
-          document.removeEventListener('keyup', handleKey);
-        };
       } catch (e: any) {
         if (isMounted) {
           setError(e.message ?? 'Failed to load book');
@@ -171,6 +209,7 @@ export function EpubReader({ bookId }: EpubReaderProps) {
 
     return () => {
       isMounted = false;
+      removeKeyListener?.();
       if (bookRef.current) {
         try { bookRef.current.destroy(); } catch {}
         bookRef.current = null;
@@ -179,6 +218,14 @@ export function EpubReader({ bookId }: EpubReaderProps) {
       setReady(false);
     };
   }, [bookId]);
+
+  useEffect(() => {
+    if (!navigationTarget || !renditionRef.current) return;
+
+    renditionRef.current.display(navigationTarget)
+      .catch((error: unknown) => console.warn('Failed to navigate EPUB chapter', error))
+      .finally(() => clearNavigationTarget());
+  }, [navigationTarget, clearNavigationTarget]);
 
   // Apply theme changes without reinitializing
   useEffect(() => {
@@ -189,8 +236,22 @@ export function EpubReader({ bookId }: EpubReaderProps) {
 
   const goNext = () => renditionRef.current?.next();
   const goPrev = () => renditionRef.current?.prev();
+  const goToPercentage = (percentage: number) => {
+    const epubBook = bookRef.current;
+    const rendition = renditionRef.current;
+    if (!epubBook || !rendition || !epubBook.locations.length()) return;
+
+    const normalized = Math.max(0, Math.min(1, percentage));
+    setProgressValue(normalized);
+    const cfi = epubBook.locations.cfiFromPercentage(normalized);
+    if (typeof cfi === 'string') {
+      rendition.display(cfi).catch((error: unknown) => console.warn('Failed to navigate EPUB location', error));
+    }
+  };
 
   const themeStyles = THEME_STYLES[reader.theme];
+  const estimatedPage = Math.max(1, Math.round(progressValue * Math.max(locationCount, 1)));
+  const canScrub = ready && locationCount > 0;
 
   return (
     <div
@@ -235,6 +296,31 @@ export function EpubReader({ bookId }: EpubReaderProps) {
             ›
           </div>
         </button>
+      </div>
+
+      <div
+        className="border-t px-4 py-3"
+        style={{ backgroundColor: themeStyles.background, borderColor: `${themeStyles.color}22` }}
+      >
+        <div className="flex items-center gap-3">
+          <span className="w-20 text-xs font-medium" style={{ color: themeStyles.color }}>
+            {canScrub ? `Page ${estimatedPage}` : 'Page ...'}
+          </span>
+          <input
+            type="range"
+            min={0}
+            max={1000}
+            step={1}
+            value={Math.round(progressValue * 1000)}
+            disabled={!canScrub}
+            onChange={(event) => goToPercentage(Number(event.target.value) / 1000)}
+            className="reader-page-slider flex-1"
+            aria-label="EPUB reading position slider"
+          />
+          <span className="w-24 text-right text-xs" style={{ color: `${themeStyles.color}99` }}>
+            {canScrub ? `${Math.round(progressValue * 100)}%` : isGeneratingLocations ? 'Indexing...' : 'Loading...'}
+          </span>
+        </div>
       </div>
 
       {/* Error state */}

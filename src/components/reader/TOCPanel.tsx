@@ -12,7 +12,7 @@ const PANEL_STYLES: Record<ReaderTheme, { bg: string; text: string; hover: strin
 };
 
 export function TOCPanel() {
-  const { toc, toggleTOC, currentChapter } = useReaderStore();
+  const { toc, toggleTOC, currentChapter, navigateTo } = useReaderStore();
   const { settings } = useSettingsStore();
   const style = PANEL_STYLES[settings.reader.theme];
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
@@ -62,6 +62,7 @@ export function TOCPanel() {
               style={style}
               expandedItems={expandedItems}
               onToggleExpand={toggleExpand}
+              onNavigate={navigateTo}
             />
           ))}
         </div>
@@ -76,6 +77,7 @@ function TOCItemRow({
   style,
   expandedItems,
   onToggleExpand,
+  onNavigate,
   depth = 0,
 }: {
   item: TOCItem;
@@ -83,12 +85,12 @@ function TOCItemRow({
   style: typeof PANEL_STYLES.light;
   expandedItems: Set<string>;
   onToggleExpand: (href: string) => void;
+  onNavigate: (href: string) => void;
   depth?: number;
 }) {
-  useReaderStore();
   const isExpanded = expandedItems.has(item.href);
   const hasChildren = item.subitems && item.subitems.length > 0;
-  const isActive = currentChapter.includes(item.href) || item.href.includes(currentChapter);
+  const isActive = Boolean(currentChapter) && (currentChapter.includes(item.href) || item.href.includes(currentChapter));
 
   return (
     <>
@@ -102,12 +104,16 @@ function TOCItemRow({
           backgroundColor: isActive ? '#6366f120' : 'transparent',
           color: isActive ? '#6366f1' : style.text,
         }}
+        onClick={() => onNavigate(item.href)}
         onMouseEnter={(e) => { if (!isActive) (e.currentTarget as HTMLElement).style.backgroundColor = style.hover; }}
         onMouseLeave={(e) => { if (!isActive) (e.currentTarget as HTMLElement).style.backgroundColor = 'transparent'; }}
       >
         {hasChildren && (
           <button
-            onClick={() => onToggleExpand(item.href)}
+            onClick={(event) => {
+              event.stopPropagation();
+              onToggleExpand(item.href);
+            }}
             className="shrink-0"
           >
             {isExpanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
@@ -124,6 +130,7 @@ function TOCItemRow({
           style={style}
           expandedItems={expandedItems}
           onToggleExpand={onToggleExpand}
+          onNavigate={onNavigate}
           depth={depth + 1}
         />
       ))}
