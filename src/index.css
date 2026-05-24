@@ -1,0 +1,125 @@
+@import "tailwindcss";
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #d1d5db;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #9ca3af;
+}
+
+/* Smooth transitions */
+* {
+  transition-property: background-color, color, border-color, opacity;
+  transition-duration: 150ms;
+  transition-timing-function: ease;
+}
+
+/* EPUB Reader iframe overrides */
+.epub-container iframe {
+  border: none !important;
+}
+
+/* Reader themes applied via CSS variables */
+.reader-light {
+  --reader-bg: #ffffff;
+  --reader-text: #1a1a1a;
+  --reader-surface: #f9fafb;
+  --reader-border: #e5e7eb;
+}
+
+.reader-dark {
+  --reader-bg: #1a1a2e;
+  --reader-text: #e2e8f0;
+  --reader-surface: #16213e;
+  --reader-border: #2d3748;
+}
+
+.reader-sepia {
+  --reader-bg: #faf4e6;
+  --reader-text: #3d2b1f;
+  --reader-surface: #f5ecd7;
+  --reader-border: #d4b896;
+}
+
+.reader-contrast {
+  --reader-bg: #000000;
+  --reader-text: #ffffff;
+  --reader-surface: #111111;
+  --reader-border: #333333;
+}
+
+/* Annotation highlights */
+.highlight-yellow { background-color: rgba(251, 191, 36, 0.35); }
+.highlight-green  { background-color: rgba(34, 197, 94, 0.35); }
+.highlight-blue   { background-color: rgba(59, 130, 246, 0.35); }
+.highlight-pink   { background-color: rgba(236, 72, 153, 0.35); }
+.highlight-purple { background-color: rgba(139, 92, 246, 0.35); }
+
+/* Drag over state */
+.drag-over {
+  border-color: #6366f1 !important;
+  background-color: rgba(99, 102, 241, 0.05) !important;
+}
+
+/* No select for UI chrome */
+.no-select {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Book cover placeholder gradient */
+.cover-placeholder {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+/* Glass effect */
+.glass {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* Animated skeleton */
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.skeleton {
+  background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+}
+
+/* Fade in */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.fade-in {
+  animation: fadeIn 0.2s ease forwards;
+}
+
+/* Slide in from right */
+@keyframes slideInRight {
+  from { opacity: 0; transform: translateX(16px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+.slide-in-right {
+  animation: slideInRight 0.2s ease forwards;
+}
+
+/* Reading progress bar */
+.progress-bar {
+  height: 3px;
+  background: linear-gradient(to right, #6366f1, #8b5cf6);
+  transition: width 0.5s ease;
+}
